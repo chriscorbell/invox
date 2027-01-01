@@ -4,3 +4,6 @@ data
 .git
 .github
 *.md
+
+test-results
+playwright-report

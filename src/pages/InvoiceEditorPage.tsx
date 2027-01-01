@@ -1,25 +1,27 @@
-import { ArrowLeft, Download, Plus, X } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { toast } from "sonner";
-import type { InvoiceInput, InvoiceStatus, LineItem } from "../../shared/types";
-import { ClientDialog } from "@/components/client-dialog";
-import HoldButton from "@/components/kokonutui/hold-button";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { LoadError } from "@/components/load-error";
 import {
+  toast,
+  Button,
+  Input,
+  Label,
   Select,
   SelectContent,
   SelectItem,
   SelectSeparator,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
+  Separator,
+  Skeleton,
+  Textarea,
+  HoldButton,
+} from "@chriscorbell/motif";
+import { DatePicker } from "@chriscorbell/motif/dates";
+import { ArrowLeft, Download, Plus, X } from "lucide-react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import type { InvoiceInput, InvoiceStatus, LineItem } from "../../shared/types";
+import { ClientDialog } from "@/components/client-dialog";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { putResource, useResource } from "@/lib/use-resource";
@@ -47,7 +49,7 @@ export default function InvoiceEditorPage() {
   const isNew = id === undefined;
   const navigate = useNavigate();
 
-  const { data: clients, reload: reloadClients } = useResource("clients", api.clients.list);
+  const { data: clients, error, reload: reloadClients } = useResource("clients", api.clients.list);
   const [addingClient, setAddingClient] = useState(false);
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
@@ -171,6 +173,7 @@ export default function InvoiceEditorPage() {
     }
   }
 
+  if (error) return <LoadError title="Couldn’t load clients" message={error} retry={reloadClients} />;
   if (loading || clients === undefined) {
     return (
       <div className="space-y-4">
@@ -181,202 +184,218 @@ export default function InvoiceEditorPage() {
   }
 
   return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}>
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Button asChild variant="ghost" size="icon" className="text-muted-foreground">
-            <Link to="/">
-              <ArrowLeft className="size-4" />
-            </Link>
-          </Button>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            {isNew ? "New invoice" : <span className="font-mono text-xl">{number}</span>}
-          </h1>
+    <MotionConfig reducedMotion="user">
+      <div data-enter>
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Button
+              asChild
+              aria-label="Back to invoices"
+              variant="ghost"
+              size="icon"
+              className="text-muted-foreground"
+            >
+              <Link to="/">
+                <ArrowLeft className="size-4" />
+              </Link>
+            </Button>
+            <h1 className="text-2xl font-semibold tracking-tight">
+              {isNew ? "New invoice" : <span className="font-mono text-xl">{number}</span>}
+            </h1>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" onClick={() => void save()} disabled={saving}>
+              {saving ? "Saving…" : "Save"}
+            </Button>
+            <Button onClick={() => void downloadPdf()} disabled={saving}>
+              <Download className="size-4" />
+              Download PDF
+            </Button>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={() => void save()} disabled={saving}>
-            {saving ? "Saving…" : "Save"}
-          </Button>
-          <Button onClick={() => void downloadPdf()} disabled={saving}>
-            <Download className="size-4" />
-            Download PDF
-          </Button>
-        </div>
-      </div>
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="number">Number</Label>
-          <Input id="number" value={number} onChange={(e) => setNumber(e.target.value)} className="font-mono" />
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="date">Date</Label>
-          <Input id="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-        </div>
-        <div className="flex flex-col gap-2">
-          <Label>Client</Label>
-          {/* Controlled with "" rather than undefined: an undefined value lets
+        <div className="grid grid-cols-1 gap-4 min-[380px]:grid-cols-2 lg:grid-cols-4">
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="number">Number</Label>
+            <Input
+              id="number"
+              value={number}
+              onChange={(e) => setNumber(e.target.value)}
+              className="font-mono"
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="date">Date</Label>
+            <DatePicker id="date" value={date} onChange={setDate} />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="client">Client</Label>
+            {/* Controlled with "" rather than undefined: an undefined value lets
               Radix track selection itself, which made the trigger display the
               "New client…" sentinel after it was picked. */}
-          <Select
-            value={clientId ? String(clientId) : ""}
-            onValueChange={(v) => {
-              if (v === NEW_CLIENT) setAddingClient(true);
-              else setClientId(Number(v));
-            }}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Select client" />
-            </SelectTrigger>
-            <SelectContent>
-              {clients.map((c) => (
-                <SelectItem key={c.id} value={String(c.id)}>
-                  {c.name}
+            <Select
+              value={clientId ? String(clientId) : ""}
+              onValueChange={(v) => {
+                if (v === NEW_CLIENT) setAddingClient(true);
+                else setClientId(Number(v));
+              }}
+            >
+              <SelectTrigger id="client">
+                <SelectValue placeholder="Select client" />
+              </SelectTrigger>
+              <SelectContent>
+                {clients.map((c) => (
+                  <SelectItem key={c.id} value={String(c.id)}>
+                    {c.name}
+                  </SelectItem>
+                ))}
+                {clients.length > 0 && <SelectSeparator />}
+                {/* Creating a client mid-invoice beats losing the draft to a detour. */}
+                <SelectItem value={NEW_CLIENT} className="text-muted-foreground">
+                  <Plus className="size-3.5" />
+                  New client…
                 </SelectItem>
-              ))}
-              {clients.length > 0 && <SelectSeparator />}
-              {/* Creating a client mid-invoice beats losing the draft to a detour. */}
-              <SelectItem value={NEW_CLIENT} className="text-muted-foreground">
-                <Plus className="size-3.5" />
-                New client…
-              </SelectItem>
-            </SelectContent>
-          </Select>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="status">Status</Label>
+            <Select value={status} onValueChange={(v) => setStatus(v as InvoiceStatus)}>
+              <SelectTrigger id="status">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="draft">Draft</SelectItem>
+                <SelectItem value="sent">Sent</SelectItem>
+                <SelectItem value="paid">Paid</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
-        <div className="flex flex-col gap-2">
-          <Label>Status</Label>
-          <Select value={status} onValueChange={(v) => setStatus(v as InvoiceStatus)}>
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="draft">Draft</SelectItem>
-              <SelectItem value="sent">Sent</SelectItem>
-              <SelectItem value="paid">Paid</SelectItem>
-            </SelectContent>
-          </Select>
+
+        <Separator className="my-8" />
+
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-sm font-medium text-muted-foreground">Line items</h2>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-muted-foreground"
+            onClick={() => setItems((prev) => [...prev, { ...emptyItem }])}
+          >
+            <Plus className="size-4" />
+            Add item
+          </Button>
         </div>
-      </div>
 
-      <Separator className="my-8" />
-
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-sm font-medium text-muted-foreground">Line items</h2>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-muted-foreground"
-          onClick={() => setItems((prev) => [...prev, { ...emptyItem }])}
-        >
-          <Plus className="size-4" />
-          Add item
-        </Button>
-      </div>
-
-      {/* Mirrors the generated PDF: a rule, tracked column labels, then hairline
+        {/* Mirrors the generated PDF: a rule, tracked column labels, then hairline
           separated rows. Fields are borderless until hovered or focused so the
           editor reads as the document rather than as a stack of boxes. */}
-      <div className="border-t border-foreground/25" />
-      <div className="hidden items-center gap-3 py-2 sm:flex">
-        <span className={cn(columnLabel, "flex-1")}>Description</span>
-        <span className={cn(columnLabel, "w-32 text-right")}>Amount</span>
-        <span className="w-8 shrink-0" />
-      </div>
-      <div className="border-b border-border" />
+        <div className="border-t border-foreground/25" />
+        <div className="hidden items-center gap-3 py-2 sm:flex">
+          <span className={cn(columnLabel, "flex-1")}>Description</span>
+          <span className={cn(columnLabel, "w-32 text-right")}>Amount</span>
+          <span className="w-8 shrink-0" />
+        </div>
+        <div className="border-b border-border" />
 
-      <div>
-        <AnimatePresence initial={false}>
-          {items.map((item, i) => (
-            <motion.div
-              key={i}
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              className="overflow-hidden"
-            >
-              <div className="flex flex-col gap-1 border-b border-border py-2.5 sm:flex-row sm:items-start sm:gap-3">
-                <div className="flex min-w-0 flex-1 flex-col">
-                  <Input
-                    placeholder="Title, e.g. Project name - initial payment (50%)"
-                    value={item.title}
-                    onChange={(e) => updateItem(i, { title: e.target.value })}
-                    className={cn(ghostField, "font-medium")}
-                  />
-                  <Textarea
-                    placeholder="Description (optional, one line per row on the PDF)"
-                    value={item.description}
-                    rows={2}
-                    onChange={(e) => updateItem(i, { description: e.target.value })}
-                    className={cn(ghostField, "min-h-0 resize-none text-sm text-muted-foreground")}
-                  />
-                </div>
-                <div className="flex items-center gap-3 sm:contents">
-                  {/* The input sizes to its content so the $ stays next to the
-                      figure while the pair stays flush to the column edge. */}
-                  <div className="flex flex-1 items-center justify-end sm:w-32 sm:flex-none">
-                    <span className="font-mono text-sm text-muted-foreground">$</span>
+        <div>
+          <AnimatePresence initial={false}>
+            {items.map((item, i) => (
+              <motion.div
+                key={i}
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                className="overflow-hidden"
+              >
+                <div className="flex flex-col gap-1 border-b border-border py-2.5 sm:flex-row sm:items-start sm:gap-3">
+                  <div className="flex min-w-0 flex-1 flex-col">
                     <Input
-                      placeholder="0.00"
-                      inputMode="decimal"
-                      value={item.amount}
-                      onChange={(e) => updateItem(i, { amount: e.target.value })}
-                      onBlur={(e) => {
-                        const n = parseFloat(e.target.value);
-                        updateItem(i, { amount: Number.isFinite(n) ? n.toFixed(2) : "" });
-                      }}
-                      className={cn(
-                        ghostField,
-                        "field-sizing-content w-auto min-w-16 px-1.5 text-right font-mono tabular-nums",
-                      )}
+                      aria-label={`Line ${i + 1} title`}
+                      placeholder="Title, e.g. Project name - initial payment (50%)"
+                      value={item.title}
+                      onChange={(e) => updateItem(i, { title: e.target.value })}
+                      className={cn(ghostField, "font-medium")}
+                    />
+                    <Textarea
+                      aria-label={`Line ${i + 1} description`}
+                      placeholder="Description (optional, one line per row on the PDF)"
+                      value={item.description}
+                      rows={2}
+                      onChange={(e) => updateItem(i, { description: e.target.value })}
+                      className={cn(ghostField, "min-h-0 resize-none text-sm text-muted-foreground")}
                     />
                   </div>
-                  <div className="flex w-8 shrink-0 justify-end">
-                    {items.length > 1 && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="size-8 text-muted-foreground/60 hover:text-destructive"
-                        onClick={() => setItems((prev) => prev.filter((_, j) => j !== i))}
-                        aria-label="Remove line item"
-                      >
-                        <X className="size-4" />
-                      </Button>
-                    )}
+                  <div className="flex items-center gap-3 sm:contents">
+                    {/* The input sizes to its content so the $ stays next to the
+                      figure while the pair stays flush to the column edge. */}
+                    <div className="flex flex-1 items-center justify-end sm:w-32 sm:flex-none">
+                      <span className="font-mono text-sm text-muted-foreground">$</span>
+                      <Input
+                        aria-label={`Line ${i + 1} amount`}
+                        placeholder="0.00"
+                        inputMode="decimal"
+                        value={item.amount}
+                        onChange={(e) => updateItem(i, { amount: e.target.value })}
+                        onBlur={(e) => {
+                          const n = parseFloat(e.target.value);
+                          updateItem(i, { amount: Number.isFinite(n) ? n.toFixed(2) : "" });
+                        }}
+                        className={cn(
+                          ghostField,
+                          "field-sizing-content w-auto min-w-16 px-1.5 text-right font-mono tabular-nums",
+                        )}
+                      />
+                    </div>
+                    <div className="flex w-8 shrink-0 justify-end">
+                      {items.length > 1 && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="size-8 text-muted-foreground/60 hover:text-destructive"
+                          onClick={() => setItems((prev) => prev.filter((_, j) => j !== i))}
+                          aria-label="Remove line item"
+                        >
+                          <X className="size-4" />
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            </motion.div>
-          ))}
-        </AnimatePresence>
-      </div>
-
-      {/* Figure sits in the same column as the amounts above; the last row's
-          rule already closes the table, so no extra divider here. */}
-      <div className="mt-4 flex items-baseline justify-end gap-3">
-        <span className="text-sm font-medium text-muted-foreground">Total</span>
-        <span className="w-32 pr-1.5 text-right font-mono text-2xl font-semibold tabular-nums">
-          {usd(total)}
-        </span>
-        <span className="w-8 shrink-0" />
-      </div>
-
-      {!isNew && (
-        <div className="mt-12 flex justify-end">
-          <HoldButton onConfirm={() => void remove()}>Hold to delete invoice</HoldButton>
+              </motion.div>
+            ))}
+          </AnimatePresence>
         </div>
-      )}
 
-      <ClientDialog
-        target={addingClient ? "new" : null}
-        onClose={() => setAddingClient(false)}
-        onSaved={async (client) => {
-          setAddingClient(false);
-          // Refresh before selecting, so the select has an option to match.
-          await reloadClients();
-          setClientId(client.id);
-        }}
-      />
-    </motion.div>
+        {/* Figure sits in the same column as the amounts above; the last row's
+          rule already closes the table, so no extra divider here. */}
+        <div className="mt-4 flex items-baseline justify-end gap-3">
+          <span className="text-sm font-medium text-muted-foreground">Total</span>
+          <span className="w-32 pr-1.5 text-right font-mono text-2xl font-semibold tabular-nums">
+            {usd(total)}
+          </span>
+          <span className="w-8 shrink-0" />
+        </div>
+
+        {!isNew && (
+          <div className="mt-12 flex justify-end">
+            <HoldButton onConfirm={() => void remove()}>Hold to delete invoice</HoldButton>
+          </div>
+        )}
+
+        <ClientDialog
+          target={addingClient ? "new" : null}
+          onClose={() => setAddingClient(false)}
+          onSaved={async (client) => {
+            setAddingClient(false);
+            // Refresh before selecting, so the select has an option to match.
+            await reloadClients();
+            setClientId(client.id);
+          }}
+        />
+      </div>
+    </MotionConfig>
   );
 }

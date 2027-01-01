@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@chriscorbell/motif";
 
 /**
  * Module-level cache so navigating back to a route paints immediately instead
@@ -26,6 +26,7 @@ export interface Resource<T> {
   data: T | undefined;
   /** True when the first paint came from cache, so entry animations can be skipped. */
   warm: boolean;
+  error: string | null;
   /** Only true once loading has lasted long enough to be worth showing. */
   showSkeleton: boolean;
   reload: () => Promise<void>;
@@ -36,18 +37,25 @@ export function useResource<T>(key: string, load: () => Promise<T>): Resource<T>
   const warm = useRef(cache.has(key)).current;
   const [data, setData] = useState<T | undefined>(() => cache.get(key) as T | undefined);
 
+  const [error, setError] = useState<string | null>(null);
+  function failed(error: Error) {
+    if (cache.has(key)) toast.error(error.message);
+    else setError(error.message);
+  }
+
   // Keep the latest loader without making it a dependency; the key identifies
   // the resource, and callers pass a fresh closure on every render.
   const loadRef = useRef(load);
   loadRef.current = load;
 
   const reload = useCallback(async () => {
+    setError(null);
     try {
       const value = await loadRef.current();
       cache.set(key, value);
       setData(value);
     } catch (e) {
-      toast.error((e as Error).message);
+      failed(e as Error);
     }
   }, [key]);
 
@@ -68,7 +76,7 @@ export function useResource<T>(key: string, load: () => Promise<T>): Resource<T>
         setData(value);
       },
       (e: Error) => {
-        if (alive) toast.error(e.message);
+        if (alive) failed(e);
       },
     );
     return () => {
@@ -83,5 +91,5 @@ export function useResource<T>(key: string, load: () => Promise<T>): Resource<T>
     return () => clearTimeout(timer);
   }, [data]);
 
-  return { data, warm, showSkeleton: data === undefined && slow, reload, set };
+  return { data, warm, error, showSkeleton: data === undefined && !error && slow, reload, set };
 }

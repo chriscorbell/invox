@@ -1,13 +1,10 @@
+import { LoadError } from "@/components/load-error";
+import { Button, Skeleton, Combobox, SegmentedControl, Panel } from "@chriscorbell/motif";
 import { FileText, Plus } from "lucide-react";
-import { motion } from "motion/react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import type { InvoiceStatus } from "../../shared/types";
-import ActionSearchBar from "@/components/kokonutui/action-search-bar";
-import SmoothTab from "@/components/kokonutui/smooth-tab";
 import { StatusBadge } from "@/components/status-badge";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { useResource } from "@/lib/use-resource";
 import { longDate, usd } from "@/lib/format";
@@ -15,7 +12,7 @@ import { longDate, usd } from "@/lib/format";
 type Filter = "all" | InvoiceStatus;
 
 export default function InvoicesPage() {
-  const { data: invoices, warm, showSkeleton } = useResource("invoices", api.invoices.list);
+  const { data: invoices, warm, showSkeleton, error, reload } = useResource("invoices", api.invoices.list);
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const navigate = useNavigate();
@@ -57,6 +54,7 @@ export default function InvoicesPage() {
     return c;
   }, [invoices]);
 
+  if (error) return <LoadError title="Couldn’t load invoices" message={error} retry={reload} />;
   return (
     <div>
       <div className="mb-8 flex items-center justify-between gap-4">
@@ -70,19 +68,24 @@ export default function InvoicesPage() {
       </div>
 
       {/* Two stats only: an invoice count would just restate the filter tabs. */}
-      <div className="mb-8 grid grid-cols-2 gap-x-8 gap-y-4 border-y border-border py-5">
+      <Panel className="mb-8 grid grid-cols-2 gap-x-4 gap-y-4 p-5 sm:p-6">
         <div>
           <p className="text-xs font-medium text-muted-foreground">Outstanding</p>
-          <p className="mt-1 font-mono text-xl font-medium tabular-nums">{usd(outstanding)}</p>
+          <p className="mt-1 text-xl font-semibold tracking-tight tabular-nums sm:text-3xl">
+            {usd(outstanding)}
+          </p>
         </div>
         <div>
           <p className="text-xs font-medium text-muted-foreground">Paid in {year}</p>
-          <p className="mt-1 font-mono text-xl font-medium tabular-nums">{usd(paidThisYear)}</p>
+          <p className="mt-1 text-xl font-semibold tracking-tight tabular-nums sm:text-3xl">
+            {usd(paidThisYear)}
+          </p>
         </div>
-      </div>
+      </Panel>
 
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <SmoothTab
+        <SegmentedControl<Filter>
+          label="Invoice status"
           items={[
             { id: "all", title: "All" },
             { id: "draft", title: "Draft", count: counts.draft },
@@ -90,9 +93,9 @@ export default function InvoicesPage() {
             { id: "paid", title: "Paid", count: counts.paid },
           ]}
           value={filter}
-          onChange={(id) => setFilter(id as Filter)}
+          onChange={setFilter}
         />
-        <ActionSearchBar
+        <Combobox
           value={query}
           onChange={setQuery}
           results={searchResults}
@@ -125,21 +128,9 @@ export default function InvoicesPage() {
           )}
         </div>
       ) : (
-        <motion.ul
-          // Only stagger in on a cold load; replaying it on every visit reads as a flash.
-          initial={warm ? false : "hidden"}
-          animate="show"
-          variants={{ show: { transition: { staggerChildren: 0.03 } } }}
-          className="divide-y divide-border"
-        >
+        <ul data-enter={!warm} className="divide-y divide-border">
           {filtered.map((invoice) => (
-            <motion.li
-              key={invoice.id}
-              variants={{
-                hidden: { opacity: 0, y: 8 },
-                show: { opacity: 1, y: 0, transition: { duration: 0.25, ease: [0.16, 1, 0.3, 1] } },
-              }}
-            >
+            <li key={invoice.id}>
               <Link
                 to={`/invoices/${invoice.id}`}
                 className="group block px-2 py-3 transition-colors hover:bg-card"
@@ -168,9 +159,9 @@ export default function InvoicesPage() {
                   <StatusBadge status={invoice.status} className="shrink-0" />
                 </div>
               </Link>
-            </motion.li>
+            </li>
           ))}
-        </motion.ul>
+        </ul>
       )}
     </div>
   );

@@ -1,18 +1,18 @@
-import { useEffect, useState } from "react";
-import { toast } from "sonner";
-import type { Client, ClientInput } from "../../shared/types";
-import HoldButton from "@/components/kokonutui/hold-button";
-import { Button } from "@/components/ui/button";
 import {
+  toast,
+  Button,
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+  Input,
+  Label,
+  Textarea,
+  HoldButton,
+} from "@chriscorbell/motif";
+import { useEffect, useState } from "react";
+import type { Client, ClientInput } from "../../shared/types";
 import { api } from "@/lib/api";
 
 const emptyForm: ClientInput = { name: "", slug: "", email: "", notes: "" };

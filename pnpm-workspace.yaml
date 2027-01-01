@@ -1,3 +1,6 @@
 allowBuilds:
   better-sqlite3: true
   esbuild: true
+# Only this first-party release was verified against the GitHub release archive.
+minimumReleaseAgeExclude:
+  - '@chriscorbell/motif@1.0.0'

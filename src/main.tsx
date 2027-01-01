@@ -1,12 +1,17 @@
+import { ThemeProvider } from "@chriscorbell/motif";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import "./index.css";
 import App from "./App";
 import InvoicesPage from "./pages/InvoicesPage";
-import InvoiceEditorPage from "./pages/InvoiceEditorPage";
 import ClientsPage from "./pages/ClientsPage";
 import SettingsPage from "./pages/SettingsPage";
+
+async function invoiceEditor() {
+  const { default: Component } = await import("./pages/InvoiceEditorPage");
+  return { Component };
+}
 
 const router = createBrowserRouter([
   {
@@ -14,8 +19,8 @@ const router = createBrowserRouter([
     element: <App />,
     children: [
       { index: true, element: <InvoicesPage /> },
-      { path: "invoices/new", element: <InvoiceEditorPage /> },
-      { path: "invoices/:id", element: <InvoiceEditorPage /> },
+      { path: "invoices/new", lazy: invoiceEditor },
+      { path: "invoices/:id", lazy: invoiceEditor },
       { path: "clients", element: <ClientsPage /> },
       { path: "settings", element: <SettingsPage /> },
     ],
@@ -24,6 +29,8 @@ const router = createBrowserRouter([
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <RouterProvider router={router} />
+    <ThemeProvider storageKey="invox.theme">
+      <RouterProvider router={router} />
+    </ThemeProvider>
   </StrictMode>,
 );

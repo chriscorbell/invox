@@ -1,8 +1,9 @@
-@import "@fontsource-variable/geist";
+@layer theme, base, motif, components, utilities;
 @import "@fontsource-variable/jetbrains-mono";
 @import "tailwindcss";
+@import "@chriscorbell/motif/styles.css";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:is([data-motif=dark] *));
 
 @theme {
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
@@ -34,41 +35,57 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-:root,
-.dark {
-  /* Makes native controls (date picker, scrollbars, autofill) render dark. */
-  color-scheme: dark;
-  --radius: 0.625rem;
-
-  --background: oklch(0.171 0.003 260);
-  --foreground: oklch(0.925 0.002 260);
-  --card: oklch(0.205 0.003 260);
-  --card-foreground: oklch(0.925 0.002 260);
-  --popover: oklch(0.21 0.003 260);
-  --popover-foreground: oklch(0.925 0.002 260);
-  --primary: oklch(0.925 0.002 260);
-  --primary-foreground: oklch(0.205 0.003 260);
-  --secondary: oklch(0.26 0.003 260);
-  --secondary-foreground: oklch(0.925 0.002 260);
-  --muted: oklch(0.26 0.003 260);
-  --muted-foreground: oklch(0.65 0.004 260);
-  --accent: oklch(0.26 0.003 260);
-  --accent-foreground: oklch(0.925 0.002 260);
-  --destructive: oklch(0.577 0.215 27.3);
-  --destructive-foreground: oklch(0.97 0.01 27.3);
-  --border: oklch(0.28 0.003 260);
-  --input: oklch(0.28 0.003 260);
-  --ring: oklch(0.55 0.09 160);
+:root {
+  --radius: var(--mf-radius);
+  --background: var(--mf-bg);
+  --foreground: var(--mf-text);
+  --card: var(--mf-surface);
+  --card-foreground: var(--mf-text);
+  --popover: var(--mf-surface);
+  --popover-foreground: var(--mf-text);
+  --primary: var(--mf-text);
+  --primary-foreground: var(--mf-inverse);
+  --secondary: var(--mf-base);
+  --secondary-foreground: var(--mf-text);
+  --muted: var(--mf-fill);
+  --muted-foreground: var(--mf-muted);
+  --accent: var(--mf-hover);
+  --accent-foreground: var(--mf-text);
+  --destructive: var(--mf-danger);
+  --destructive-foreground: var(--mf-inverse);
+  --border: var(--mf-line);
+  --input: var(--mf-border);
+  --ring: var(--mf-accent);
+}
+.app-rail,
+.app-mobile {
+  background: var(--mf-grain), var(--mf-side);
+}
+.app-mobile {
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+}
+.app-mobile .mf-nav {
+  flex: 1;
+  padding: 5px 3px;
+  font-size: 12px;
+  gap: 3px;
+  flex-direction: column;
+}
+@media (max-width: 500px) {
+  .mf-tabs .mf-tab {
+    padding: 0 7px;
+    font-size: 12px;
+  }
 }
 
-body {
-  @apply bg-background text-foreground font-sans antialiased;
-  font-feature-settings: "cv11";
-}
-
-/* Solid, not alpha-blended: transparency over the dark background muddied both
-   the highlight and the text. 4.8:1 against the selected text. */
-::selection {
-  background: oklch(0.52 0.13 160);
-  color: oklch(0.98 0.002 260);
+@media (prefers-reduced-motion: no-preference) {
+  [data-enter="true"] {
+    animation: appear var(--mf-open) var(--mf-ease);
+  }
+  @keyframes appear {
+    from {
+      opacity: 0;
+      translate: 0 4px;
+    }
+  }
 }

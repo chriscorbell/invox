@@ -1,14 +1,8 @@
+import { LoadError } from "@/components/load-error";
+import { toast, Button, Input, Label, Separator, Skeleton, Textarea } from "@chriscorbell/motif";
 import { ImagePlus, Trash2 } from "lucide-react";
-import { motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
 import { MAX_LOGO_BYTES, type Settings } from "../../shared/types";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
 import { putResource, useResource } from "@/lib/use-resource";
 
@@ -23,7 +17,7 @@ const LOGO_TYPES = ["image/png", "image/jpeg"];
 
 export default function SettingsPage() {
   const fileInput = useRef<HTMLInputElement>(null);
-  const { data: loaded, showSkeleton } = useResource("settings", api.settings.get);
+  const { data: loaded, error, reload, showSkeleton } = useResource("settings", api.settings.get);
   // Seed synchronously from cache so a revisit paints without a skeleton frame.
   const [settings, setSettings] = useState<Settings | null>(loaded ?? null);
   const [saving, setSaving] = useState(false);
@@ -63,6 +57,7 @@ export default function SettingsPage() {
     reader.readAsDataURL(file);
   }
 
+  if (error) return <LoadError title="Couldn’t load settings" message={error} retry={reload} />;
   if (!settings) {
     if (!showSkeleton) return null;
     return (
@@ -90,17 +85,15 @@ export default function SettingsPage() {
             {/* White, because that is what the logo will actually print on. */}
             <div className="flex h-20 w-40 shrink-0 items-center justify-center rounded-md border border-border bg-white p-3">
               {settings.logo ? (
-                <motion.img
+                <img
+                  data-enter
                   key={settings.logo.slice(-24)}
-                  initial={{ opacity: 0, scale: 0.97 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
                   src={settings.logo}
                   alt="Invoice logo"
                   className="max-h-full max-w-full object-contain"
                 />
               ) : (
-                <span className="text-xs text-zinc-400">No logo</span>
+                <span className="text-xs text-zinc-600">No logo</span>
               )}
             </div>
             <div className="flex flex-col items-start gap-2">
@@ -132,8 +125,8 @@ export default function SettingsPage() {
             </div>
           </div>
           <p className="text-xs text-muted-foreground">
-            PNG or JPEG under {Math.round(MAX_LOGO_BYTES / 1024)} KB. Printed at the top left of the
-            invoice; transparent PNGs work best.
+            PNG or JPEG under {Math.round(MAX_LOGO_BYTES / 1024)} KB. Printed at the top left of the invoice;
+            transparent PNGs work best.
           </p>
         </div>
 
@@ -149,7 +142,9 @@ export default function SettingsPage() {
             onChange={(e) => setSettings({ ...settings, fromLines: e.target.value.split("\n") })}
             onBlur={(e) => setSettings({ ...settings, fromLines: toLines(e.target.value) })}
           />
-          <p className="text-xs text-muted-foreground">Shown in the FROM block of the PDF, one line per row.</p>
+          <p className="text-xs text-muted-foreground">
+            Shown in the FROM block of the PDF, one line per row.
+          </p>
         </div>
 
         <div className="flex flex-col gap-2">
@@ -157,7 +152,9 @@ export default function SettingsPage() {
           <Textarea
             id="ach"
             rows={5}
-            placeholder={"Account Holder: …\nBank Name: …\nRouting Number: …\nAccount Number: …\nAccount Type: …"}
+            placeholder={
+              "Account Holder: …\nBank Name: …\nRouting Number: …\nAccount Number: …\nAccount Type: …"
+            }
             value={settings.achLines.join("\n")}
             onChange={(e) => setSettings({ ...settings, achLines: e.target.value.split("\n") })}
             onBlur={(e) => setSettings({ ...settings, achLines: toLines(e.target.value) })}
